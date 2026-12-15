@@ -11,6 +11,9 @@ project_root = os.path.dirname(basedir)
 
 
 class Config:
+    # Serialized UTF-8 bytes for the explicit paged read API (including metadata).
+    READ_RESPONSE_MAX_BYTES = int(os.getenv('NEXIDION_READ_MAX_BYTES', '5120'))
+    READ_CURSOR_MAX_AGE = 3600
     ## --- IMAGE FOLDER CONFIGURATION ---
     # Construct the path using the project root and the folder name.
     ASSET_STORAGE_FOLDER = os.getenv('ASSET_STORAGE_FOLDER', os.path.join(project_root, 'asset_storage'))

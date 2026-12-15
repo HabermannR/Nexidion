@@ -3,9 +3,16 @@
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
 .venv
+**/.venv
 __pycache__
+**/__pycache__
 *.py[cod]
+**/*.py[cod]
+**/*:Zone.Identifier
 .pytest_cache
 .coverage
 htmlcov
@@ -16,4 +23,5 @@ backups
 *.zip
 frontend/node_modules
 packages/remark-internal-links/node_modules
+**/node_modules
 frontend/dist

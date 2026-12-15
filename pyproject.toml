@@ -12,8 +12,8 @@ build-backend = "setuptools.build_meta"
 # ==========================================================
 [project]
 name = "nexidion-backend"
-version = "4.3.3"
-requires-python = ">=3.10"
+version = "4.3.4"
+requires-python = ">=3.11"
 description = "The backend service for the Nexidion project."
 dependencies = [
     # Web Framework & Extensions
@@ -31,7 +31,12 @@ dependencies = [
     "httpx>=0.27,<1",
     # Utilities
     "python-dotenv",
-    "Pillow",
+    "Pillow>=13.0.0,<14",
+    # Security floors also constrain dependencies pulled in by HTTP/JWT packages.
+    "Werkzeug>=3.1.9,<4",
+    "PyJWT>=2.15.0,<3",
+    "anyio>=4.14.2,<5",
+    "certifi>=2026.10.18",
     "flask-limiter>=3.8.0",
     "pymupdf>=1.24.11",
     "pymupdf4llm==1.27.2.3",
@@ -44,7 +49,7 @@ dependencies = [
 # ==========================================================
 [project.optional-dependencies]
 test = [
-    "pytest",
+    "pytest>=9.0.3,<10",
     "pytest-cov",         # Includes 'coverage' and integrates it with pytest
     "pytest-mock",
 ]

@@ -7,7 +7,8 @@ from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 
 from backend.extensions import limiter
 # Import the services and the new exceptions +++
-from backend.services import node_service, retrieval_service
+from backend.services import node_service, retrieval_service, paged_read_service
+from backend.services.read_budget import dumps as read_json, fit_bundle
 from backend.exceptions import InsufficientVaultRoleError, NodePatchConflictError
 
 # The blueprint contains the vault_id as a dynamic part of the prefix.
@@ -26,6 +27,23 @@ def _include_quarantined() -> bool:
 def _flag(name: str, default: bool) -> bool:
     value = request.args.get(name)
     return default if value is None else value.lower() in ('1', 'true', 'yes')
+
+
+def _paged_read(operation, vault_id, **kwargs):
+    """Explicit compact read responses use the exact serialization we budgeted."""
+    try:
+        result = operation(vault_id, user_id=int(get_jwt_identity()), actor_type=_actor_type(),
+                           include_quarantined=_include_quarantined(),
+                           max_bytes=request.args.get('max_bytes'), **kwargs)
+        return Response(read_json(result), mimetype='application/json')
+    except paged_read_service.StaleRead as exc:
+        return jsonify(error=str(exc)), 409
+    except LookupError as exc:
+        return jsonify(error=str(exc)), 404
+    except PermissionError as exc:
+        return jsonify(error=str(exc)), 403
+    except (ValueError, TypeError) as exc:
+        return jsonify(error=str(exc)), 400
 
 
 # ========================================================================
@@ -61,6 +79,13 @@ def get_nodes(vault_id: int):
     """
     user_id = int(get_jwt_identity())
     format_type = request.args.get('format', 'tree').lower()
+
+    if format_type == 'page':
+        if 'title' in request.args:
+            return _paged_read(paged_read_service.find_title, vault_id, title=request.args.get('title'))
+        return _paged_read(paged_read_service.list_nodes, vault_id,
+                           parent_id=request.args.get('parent_id') or None,
+                           limit=request.args.get('limit', 20), cursor=request.args.get('cursor'))
 
     try:
         # 1. Title Search
@@ -159,6 +184,17 @@ def full_text_search(vault_id: int):
     snippet_length = request.args.get('snippet_length', 600, type=int)
     max_snippets = request.args.get('max_snippets', 3, type=int)
 
+    if request.args.get('format') == 'page':
+        return _paged_read(paged_read_service.search, vault_id, query=query,
+                           limit=request.args.get('limit', 3), cursor=request.args.get('cursor'),
+                           snippet_length=request.args.get('snippet_length', 250, type=int),
+                           max_snippets=request.args.get('max_snippets', 1, type=int),
+                           include_content=_flag('include_content', False),
+                           include_summary=_flag('include_summary', False),
+                           subtree_root_id=request.args.get('subtree_root_id') or None,
+                           content_kind=request.args.get('content_kind') or None,
+                           authority=request.args.get('authority') or None)
+
     if not query:
         return jsonify({"error": "Missing search query parameter 'q'."}), 400
     if limit < 1 or limit > 100:
@@ -223,8 +259,30 @@ def get_multiple_nodes(vault_id: int):
     Fetches the details for a list of node IDs all at once.
     """
     user_id = int(get_jwt_identity())
-    data = request.json
+    paged = request.args.get('format') == 'page'
+    data = request.get_json(silent=True) if paged else request.json
+    if paged and not isinstance(data, dict):
+        return jsonify(error='A JSON object with node_ids is required.'), 400
     node_ids = data.get('node_ids')
+
+    if paged:
+        # Preserve the existing JSON quarantine flag for bulk clients.
+        try:
+            if not isinstance(data.get('include_quarantined', False), bool):
+                raise ValueError('include_quarantined must be a JSON boolean.')
+            result = paged_read_service.bulk_nodes(vault_id, user_id,
+                node_ids, cursor=data.get('cursor'), actor_type=_actor_type(),
+                include_quarantined=bool(data.get('include_quarantined', False)),
+                max_bytes=request.args.get('max_bytes'))
+            return Response(read_json(result), mimetype='application/json')
+        except paged_read_service.StaleRead as exc:
+            return jsonify(error=str(exc)), 409
+        except LookupError as exc:
+            return jsonify(error=str(exc)), 404
+        except PermissionError as exc:
+            return jsonify(error=str(exc)), 403
+        except (ValueError, TypeError) as exc:
+            return jsonify(error=str(exc)), 400
 
     if node_ids is None or not isinstance(node_ids, list):
         return jsonify({"error": "A list of 'node_ids' is required in the request body."}), 400
@@ -257,6 +315,10 @@ def get_single_node(vault_id: int, node_id: str):
     Optionally accepts a ?version= parameter.
     """
     user_id = int(get_jwt_identity())
+    if request.args.get('format') == 'passage':
+        return _paged_read(paged_read_service.read_passage, vault_id, node_id=node_id,
+                           offset=request.args.get('offset', 0), length=request.args.get('length', 2000),
+                           version=request.args.get('version'), historical=_flag('historical', False))
     version_param = request.args.get('version')
     target_version = None
     if version_param is not None:
@@ -288,6 +350,9 @@ def get_node_versions_route(vault_id: int, node_id: str):
     The current version is a full payload; older versions are lightweight stubs.
     """
     user_id = int(get_jwt_identity())
+    if request.args.get('format') == 'page':
+        return _paged_read(paged_read_service.list_versions, vault_id, node_id=node_id,
+                           limit=request.args.get('limit', 20), cursor=request.args.get('cursor'))
     try:
         versions = node_service.get_node_versions(
             node_id, vault_id, user_id, actor_type=_actor_type(),
@@ -307,6 +372,10 @@ def get_single_version_route(vault_id: int, node_id: str, version_id: int):
     Called by the frontend when the user clicks a stub version entry.
     """
     user_id = int(get_jwt_identity())
+    if request.args.get('format') == 'passage':
+        return _paged_read(paged_read_service.read_passage, vault_id, node_id=node_id,
+                           version_id=version_id, offset=request.args.get('offset', 0),
+                           length=request.args.get('length', 2000))
     try:
         version = node_service.get_version_by_id(
             version_id, node_id, vault_id, user_id, actor_type=_actor_type(),
@@ -675,6 +744,8 @@ def get_context_bundle_route(vault_id: int, node_id: str):
             include_assets_metadata=_flag('include_assets_metadata', True),
             max_items=request.args.get('max_items', 30, type=int),
             max_chars=request.args.get('max_chars', 30000, type=int))
+        if 'max_bytes' in request.args:
+            return Response(read_json(fit_bundle(bundle, request.args.get('max_bytes'))), mimetype='application/json')
         return jsonify(bundle)
     except LookupError as e:
         return jsonify({"error": str(e)}), 404
@@ -710,6 +781,8 @@ def search_context_bundle_route(vault_id: int):
             include_summaries=_flag('include_summaries', True),
             max_items=request.args.get('max_items', 30, type=int),
             max_chars=request.args.get('max_chars', 30000, type=int))
+        if 'max_bytes' in request.args:
+            return Response(read_json(fit_bundle(bundle, request.args.get('max_bytes'))), mimetype='application/json')
         return jsonify(bundle)
     except PermissionError as e:
         return jsonify({"error": str(e)}), 403

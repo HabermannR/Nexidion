@@ -49,8 +49,8 @@ services:
   # --- THE BACKEND TEST RUNNER ---
   backend-test:
     build:
-      context: ./backend
-      dockerfile: Dockerfile.test
+      context: .
+      dockerfile: backend/Dockerfile.test
     working_dir: /project
     volumes:
       # Mount the whole project root so pytest sees /backend AND /tests

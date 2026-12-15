@@ -5,9 +5,10 @@ already completed work listed below. All remaining feature, platform,
 infrastructure, and release-quality work has moved to [TODO_4.4.md](TODO_4.4.md).
 4.4 is the next major release in this roadmap.
 
-Checked items describe the 4.3.3 source changes, not a production rollout.
-Application 4.3.3 and MCP 1.4.0 are prepared for official Git and Docker releases.
-The public MCP and Raspberry Pi still require a separately authorized deployment.
+Historical checklist: application 4.3.3 and MCP 1.4.0 were officially published and
+deployed with authorization on 2026-10-04, as recorded in the private infrastructure
+runbook. Checked items below describe that release's source work. Current release
+preparation belongs in [TODO_4.3.4.md](TODO_4.3.4.md); the wider roadmap remains in 4.4.
 
 ## Targeted editing and navigation
 

@@ -1,5 +1,10 @@
 # Nexidion 4.3.1 Release Checklist
 
+Historical checklist, retained as the record of that preparation. Later official
+4.3.2/4.3.3 releases and deployment records supersede its unchecked release steps.
+Use [TODO_4.3.4.md](TODO_4.3.4.md) for the current maintenance update and
+[TODO_4.4.md](TODO_4.4.md) for the larger roadmap.
+
 4.3.1 is a focused patch release restoring internal links and introducing
 metadata-backed node access policies across the UI, API, task runner, and MCP.
 Unrelated feature work is tracked in `TODO_4.3.3.md`.

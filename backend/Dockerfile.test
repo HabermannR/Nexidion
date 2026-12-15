@@ -1,20 +1,18 @@
-# backend/Dockerfile.test
+# Build with the repository root as the context, like the production image.
 FROM python:3.13-slim
+WORKDIR /project
 
-WORKDIR /backend
+RUN apt-get update && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir uv
+COPY requirements.lock requirements-dev.lock ./
+RUN uv pip install --system --no-cache --require-hashes -r requirements-dev.lock
 
-# Install postgresql-client (so we can run 'psql' to create the test DB automatically)
-RUN apt-get update && apt-get install -y postgresql-client
+COPY pyproject.toml ./
+COPY backend/ ./backend/
+COPY agent/ ./agent/
+COPY tests/ ./tests/
+COPY wsgi.py task_runner.py serve.py gunicorn.conf.py ./
+RUN uv pip install --system --no-cache --no-deps . && uv pip check --system
 
-# Install uv
-RUN pip install --upgrade pip setuptools wheel
-RUN pip install uv
-
-# Copy both requirements files
-COPY requirements.txt requirements-dev.txt ./
-
-# Install all dependencies using uv extremely fast
-RUN uv pip install --system --no-cache -r requirements.txt -r requirements-dev.txt
-
-# Copy the rest of your code
-COPY . .
+CMD ["python", "-m", "pytest", "-q", "-o", "addopts=", "tests"]

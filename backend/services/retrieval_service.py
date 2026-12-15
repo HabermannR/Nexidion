@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import io
 import re
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from dataclasses import dataclass
 
 from sqlalchemy import func, or_
@@ -110,14 +112,23 @@ def find_matches(content: str, query: str, *, snippet_length: int = 600,
     # greedily take the best non-overlapping windows. Deterministic: ties go to
     # the earlier position.
     half = snippet_length // 2
+    starts = [hit[0] for hit in hits]
+    ends = [hit[1] for hit in hits]
+    term_positions = defaultdict(list)
+    for index, (_, _, term) in enumerate(hits):
+        term_positions[term].append(index)
     candidates = []
     for index, (hit_start, hit_end, _) in enumerate(hits):
         start = max(0, (hit_start + hit_end) // 2 - half)
         end = min(len(content), start + snippet_length)
         start = max(0, end - snippet_length)
-        covered = {term for s, e, term in hits if s >= start and e <= end}
-        count = sum(1 for s, e, _ in hits if s >= start and e <= end)
-        candidates.append((-len(covered), -count, start, end, index))
+        left, right = bisect_left(starts, start), bisect_right(ends, end)
+        count = max(0, right - left)
+        if not count:
+            continue  # e.g. a single token longer than the requested window
+        covered = sum(bisect_left(positions, right) > bisect_left(positions, left)
+                      for positions in term_positions.values())
+        candidates.append((-covered, -count, start, end, index))
     candidates.sort()
 
     chosen: list[tuple[int, int]] = []

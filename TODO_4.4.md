@@ -1,5 +1,10 @@
 # Nexidion 4.4 — major release roadmap
 
+The focused bounded-read/security maintenance update is tracked separately in
+[TODO_4.3.4.md](TODO_4.3.4.md), paired with MCP 1.5.0. Its local preparation does not
+complete or expand into the platform/identity work below, and does not imply a
+production release or deployment.
+
 This roadmap carries every still-open item from the previous 4.3.3 plan after the
 small maintenance fixes were selected for [4.3.3](TODO_4.3.3.md). Preserve the
 remaining work here; 4.3.3 does not grow into the connector, identity, or
