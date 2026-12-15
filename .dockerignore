@@ -25,3 +25,9 @@ frontend/node_modules
 packages/remark-internal-links/node_modules
 **/node_modules
 frontend/dist
+
+# Local planning and operational notes
+.local/
+*[Tt][Oo][Dd][Oo]*.md
+**/.local/
+**/*[Tt][Oo][Dd][Oo]*.md

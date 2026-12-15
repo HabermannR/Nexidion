@@ -93,3 +93,7 @@ CLAUDE.md
 # Security planning docs — describe unpatched gaps in a live service. Keep out of the
 # public repo until the fix has shipped.
 PRIVACY-PLAN.md
+
+# Local planning and operational notes
+.local/
+*[Tt][Oo][Dd][Oo]*.md
